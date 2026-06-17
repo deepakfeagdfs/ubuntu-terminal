@@ -1,31 +1,14 @@
 FROM ubuntu:22.04
-
-ENV DEBIAN_FRONTEND=noninteractive
-
-# System deps
-RUN apt-get update && apt-get install -y \
-    curl \
-    ca-certificates \
-    tar \
-    git \
-    build-essential \
-  && rm -rf /var/lib/apt/lists/*
-
-# Node.js 20
-RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
-  && apt-get install -y nodejs \
-  && rm -rf /var/lib/apt/lists/*
-
-WORKDIR /app
-
-# Dependencies first (cache layer)
-COPY package.json ./
-RUN npm install --omit=dev
-
-# App code
-COPY server.js ./
-
-ENV PORT=7860
+ARG UNIQUE_ID=default
+RUN apt-get update && apt-get install -y ca-certificates curl git sudo htop neovim openssl && rm -rf /var/lib/apt/lists/*
+RUN curl -fsSL https://code-server.dev/install.sh | sh
+RUN echo '#!/bin/bash\n\
+ID=$(openssl rand -hex 16)\n\
+rm -rf /root/.config /root/.local /data/* /workspace/.* /workspace/* 2>/dev/null\n\
+export HOME=/tmp/home-$ID\n\
+mkdir -p $HOME/.config $HOME/.local/share\n\
+touch $HOME/.config/code-server.yaml\n\
+exec code-server --bind-addr 0.0.0.0:7860 --auth none --disable-telemetry --disable-update-check --user-data-dir $HOME/.local/share --config $HOME/.config/code-server.yaml /workspace' > /s && chmod +x /s
+WORKDIR /workspace
 EXPOSE 7860
-
-CMD ["node", "server.js"]
+ENTRYPOINT ["/s"]
